@@ -1,4 +1,4 @@
-package edu.sst.independentmakersmarketplace.IndependentMakersMarketplace;
+package edu.sst.independentmakersmarketplace;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
