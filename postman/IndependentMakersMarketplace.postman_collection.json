@@ -16,6 +16,10 @@
     {
       "key": "productId",
       "value": "1"
+    },
+    {
+      "key": "emptyOwnerId",
+      "value": "99998"
     }
   ],
   "item": [
@@ -194,6 +198,20 @@
           }
         },
         {
+          "name": "Patch product with explicit nulls (200, preserves values)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": null,\n  \"description\": null,\n  \"tags\": null,\n  \"ownerId\": null\n}"
+            },
+            "url": "{{baseUrl}}/api/listings/{{productId}}"
+          }
+        },
+        {
           "name": "Search products mixed-case tag (200)",
           "request": {
             "method": "GET",
@@ -259,6 +277,47 @@
               "raw": "{\n  \"name\": \"Orphan Mug\",\n  \"description\": \"Should fail\",\n  \"tags\": [\"drinkware\"],\n  \"ownerId\": 99999\n}"
             },
             "url": "{{baseUrl}}/api/listings"
+          }
+        },
+        {
+          "name": "Create seller with no products (setup for empty-owner lookup)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopName\": \"Empty Studio\",\n  \"email\": \"empty@example.test\",\n  \"description\": \"Seller with no listings yet\",\n  \"tags\": [\"pottery\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('emptyOwnerId', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lookup existing owner with no products (200 [])",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/by-owner/{{emptyOwnerId}}"
+          }
+        },
+        {
+          "name": "Lookup nonexistent owner (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/by-owner/99999"
           }
         }
       ]

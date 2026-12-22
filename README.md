@@ -148,7 +148,11 @@ The server starts on `http://localhost:8080` by default.
 | `GET` | `/api/listings/search?tag={tag}` | `searchByTag` | Case-insensitive exact tag search, distinct results (`200 OK` / `400`) |
 | `GET` | `/api/listings/by-owner/{ownerId}` | `findByOwnerId` | List all products owned by the given seller ID (`200 OK`) |
 
-> Note: `GET /api/listings/by-owner/{ownerId}` returns `200 OK` with an empty JSON array `[]` when no products belong to that owner ID. Owner existence is strictly validated (`404 Not Found`) on product `POST`, `PUT`, and `PATCH` (when `ownerId` is supplied).
+> Owner lookup behavior:
+> - Existing owner with products: `200 OK` and a product array.
+> - Existing owner without products: `200 OK` and `[]`.
+> - Nonexistent owner: `404 Not Found`.
+> Owner existence is also validated on product `POST`, `PUT`, and `PATCH` when `ownerId` is supplied.
 
 ## Example Request & Response Bodies (Sample Workflow)
 
@@ -305,11 +309,11 @@ Import [`postman/IndependentMakersMarketplace.postman_collection.json`](postman/
 ### Executed Automated Tests (`.\mvnw.cmd clean test`)
 
 - **Build**: `BUILD SUCCESS` (Java 17 compilation, Spring Boot `4.2.0`)
-- **Total tests**: **11 run, 0 failures, 0 errors, 0 skipped**
+- **Total tests**: **13 run, 0 failures, 0 errors, 0 skipped**
   - `IndependentMakersMarketplaceApplicationTests` (1): full Spring Boot context load with `test` profile
   - `MarketplaceRepositoryTests` (4): `@DataJpaTest` verifying `findByEmailIgnoreCase`, `uk_seller_profiles_email` unique constraint, `findDistinctByTag` (exact, case-insensitive, distinct, no substring match), and `findByOwner_Id`
   - `SellerProfileServiceTest` (2): Mockito unit tests verifying `DataIntegrityViolationException` with SQLState `23505` translates to `DuplicateEmailException` (`409`) and unrelated integrity errors are rethrown
-  - `MarketplaceIntegrationTests` (4): full `@SpringBootTest` + `MockMvc` tests (`open-in-view=false`) covering the Clay Studio / Glazed tea mug sample workflow, SellerProfile CRUD & search, Product CRUD / search / owner validation, explicit `null` PATCH handling, validation (`400`), missing records/owners (`404`), and duplicate/case-insensitive email conflicts (`409`)
+  - `MarketplaceIntegrationTests` (6): full `@SpringBootTest` + `MockMvc` tests (`open-in-view=false`) covering the Clay Studio / Glazed tea mug sample workflow, SellerProfile CRUD & search, Product CRUD / search / owner validation, existing owners with and without products, nonexistent owners, explicit `null` PATCH handling, validation (`400`), missing records/owners (`404`), and duplicate/case-insensitive email conflicts (`409`)
 
 ### Environment Note (PostgreSQL Runtime Verification)
 
