@@ -1,6 +1,16 @@
 # Independent Makers Marketplace
 
-Spring Boot **Lab 03** REST API extending Lab 02 for managing **Seller Profiles** and **Product Listings**, featuring strict Jakarta Bean Validation, field-presence PATCH semantics, database-level pagination sorted by ID ascending, specific domain exceptions, and a centralized `GlobalExceptionHandler`.
+Spring Boot **Lab 03** REST API extending Lab 02 for managing **Seller Profiles** and **Product Listings**.
+
+**Repository**: https://github.com/vaibhavagrawalsst2029/IndependentMakersMarketplace (`main`)
+
+## Lab 03 Objective & Features
+
+- Strict Jakarta Bean Validation on create, replace, and patch request DTOs, plus `@Validated` path/query parameters
+- Explicit field-presence `PATCH` semantics (`{}` no-op, omitted preserved, explicit `null` rejected with `400`, `[]` clears tags, zero partial writes on failure)
+- Database-level pagination (`page=0`, `size=10`, range `1–100`, sorted by `id ASC`) across all five collection routes with accurate `COUNT(DISTINCT ...)` tag search queries
+- Specific domain exceptions (`SellerProfileNotFoundException`, `ProductNotFoundException`, `DuplicateSellerProfileEmailException`, `InvalidRequestException`) and centralized `GlobalExceptionHandler` returning safe `ErrorResponse` JSON
+- Case-insensitive unique seller email enforcement at both service and PostgreSQL constraint levels (`uk_seller_profiles_email`)
 
 ## Technology Stack
 
@@ -66,6 +76,7 @@ IndependentMakersMarketplace/
         │   ├── repository/
         │   │   └── MarketplaceRepositoryTests.java
         │   └── service/
+        │       ├── ProductServiceTest.java
         │       └── SellerProfileServiceTest.java
         └── resources/
             └── application-test.properties
@@ -251,4 +262,10 @@ Empty datasets return `content: []`, `totalElements: 0`, `totalPages: 0`, `first
 
 ## Postman Collection
 
-Import [`postman/IndependentMakersMarketplace.postman_collection.json`](postman/IndependentMakersMarketplace.postman_collection.json) into Postman. It uses `{{baseUrl}}`, captures `sellerId` and `productId` from the sample workflow create responses, and organizes requests into 12 folders covering CRUD, pagination, validation, owner lookups, PATCH semantics, duplicate emails, missing resources, malformed requests, and saved `ErrorResponse` examples.
+Import [`postman/IndependentMakersMarketplace.postman_collection.json`](postman/IndependentMakersMarketplace.postman_collection.json) into Postman. It uses `{{baseUrl}}`, captures `sellerId` and `productId` from the sample workflow create responses, includes `pm.test` assertions on executable requests, and organizes 55 requests into 12 folders covering CRUD, pagination, validation, owner lookups, PATCH semantics, duplicate emails, missing resources, malformed requests, and saved `ErrorResponse` examples.
+
+## Verification Status
+
+- Automated test suite runs against an in-memory **H2** database configured in `MODE=PostgreSQL` (`test` profile) — no PostgreSQL credentials are required to run `.\mvnw.cmd clean test` or `.\mvnw.cmd clean package`.
+- Live **PostgreSQL** runtime verification requires setting `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` locally; it was not executed in this automated environment because those variables were unset.
+- **Newman** is not installed in this environment, so the Postman collection was validated as Postman v2.1 JSON rather than executed via CLI.

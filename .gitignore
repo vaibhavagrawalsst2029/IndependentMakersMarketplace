@@ -33,6 +33,11 @@ build/
 .env
 .env.local
 
+### Logs & OS metadata ###
+*.log
+.DS_Store
+Thumbs.db
+
 ### VS Code ###
 .vscode/
 
