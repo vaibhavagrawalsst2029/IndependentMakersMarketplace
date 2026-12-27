@@ -14,6 +14,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,13 +27,16 @@ public class Product {
 	private Long id;
 
 	@NotBlank
+	@Size(min = 2, max = 100)
 	@Column(name = "name", nullable = false, length = 255)
 	private String name;
 
 	@NotBlank
+	@Size(min = 5, max = 1000)
 	@Column(name = "description", nullable = false, length = 2000)
 	private String description;
 
+	@Size(max = 10)
 	@ElementCollection
 	@CollectionTable(
 			name = "product_tags",

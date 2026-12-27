@@ -1,12 +1,15 @@
 package edu.sst.independentmakersmarketplace.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import edu.sst.independentmakersmarketplace.dto.SellerProfileCreateRequest;
+import edu.sst.independentmakersmarketplace.dto.SellerProfilePatchRequest;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
-import edu.sst.independentmakersmarketplace.exception.DuplicateEmailException;
+import edu.sst.independentmakersmarketplace.exception.DuplicateSellerProfileEmailException;
+import edu.sst.independentmakersmarketplace.exception.InvalidRequestException;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
 import java.sql.SQLException;
 import java.util.List;
@@ -37,13 +40,36 @@ class SellerProfileServiceTest {
 		);
 
 		when(sellerProfileRepository.findByEmailIgnoreCase("clay@example.test")).thenReturn(Optional.empty());
-		SQLException uniqueViolation = new SQLException("duplicate key value violates unique constraint", "23505");
+		SQLException uniqueViolation = new SQLException(
+				"duplicate key value violates unique constraint \"uk_seller_profiles_email\"",
+				"23505"
+		);
 		when(sellerProfileRepository.saveAndFlush(any(SellerProfile.class)))
 				.thenThrow(new DataIntegrityViolationException("constraint violation", uniqueViolation));
 
 		assertThatThrownBy(() -> sellerProfileService.create(request))
-				.isInstanceOf(DuplicateEmailException.class)
+				.isInstanceOf(DuplicateSellerProfileEmailException.class)
 				.hasMessageContaining("clay@example.test");
+	}
+
+	@Test
+	void createRethrowsUnrelatedUniqueConstraintViolation() {
+		SellerProfileCreateRequest request = new SellerProfileCreateRequest(
+				"Clay Studio",
+				"clay@example.test",
+				"Makes ceramic kitchenware",
+				List.of("ceramics")
+		);
+
+		when(sellerProfileRepository.findByEmailIgnoreCase("clay@example.test")).thenReturn(Optional.empty());
+		DataIntegrityViolationException unrelatedUnique = new DataIntegrityViolationException(
+				"other unique constraint",
+				new SQLException("duplicate key value violates unique constraint \"uk_other_field\"", "23505")
+		);
+		when(sellerProfileRepository.saveAndFlush(any(SellerProfile.class))).thenThrow(unrelatedUnique);
+
+		assertThatThrownBy(() -> sellerProfileService.create(request))
+				.isSameAs(unrelatedUnique);
 	}
 
 	@Test
@@ -64,6 +90,31 @@ class SellerProfileServiceTest {
 
 		assertThatThrownBy(() -> sellerProfileService.create(request))
 				.isSameAs(unrelated);
+	}
+
+	@Test
+	void patchRejectsExplicitNullFields() {
+		SellerProfilePatchRequest request = new SellerProfilePatchRequest();
+		request.setShopName(null);
+		request.setTags(null);
+
+		assertThatThrownBy(() -> sellerProfileService.patch(1L, request))
+				.isInstanceOf(InvalidRequestException.class)
+				.satisfies(ex -> {
+					InvalidRequestException ire = (InvalidRequestException) ex;
+					assertThat(ire.getErrors()).containsKeys("shopName", "tags");
+				});
+	}
+
+	@Test
+	void searchByTagRejectsBlankAndOversizedTags() {
+		assertThatThrownBy(() -> sellerProfileService.searchByTag("   ", 0, 10))
+				.isInstanceOf(InvalidRequestException.class)
+				.satisfies(ex -> assertThat(((InvalidRequestException) ex).getErrors()).containsKey("tag"));
+
+		assertThatThrownBy(() -> sellerProfileService.searchByTag("a".repeat(41), 0, 10))
+				.isInstanceOf(InvalidRequestException.class)
+				.satisfies(ex -> assertThat(((InvalidRequestException) ex).getErrors()).containsKey("tag"));
 	}
 
 }

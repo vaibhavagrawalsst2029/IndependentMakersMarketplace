@@ -1,35 +1,38 @@
 package edu.sst.independentmakersmarketplace.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.util.ArrayList;
 import java.util.List;
 
 public class ProductCreateRequest {
 
-	@NotBlank(message = "name must not be blank")
-	@Size(max = 255, message = "name must not exceed 255 characters")
+	@NotBlank(message = "must not be blank")
+	@Size(min = 2, max = 100, message = "must be between 2 and 100 characters")
 	private String name;
 
-	@NotBlank(message = "description must not be blank")
-	@Size(max = 2000, message = "description must not exceed 2000 characters")
+	@NotBlank(message = "must not be blank")
+	@Size(min = 5, max = 1000, message = "must be between 5 and 1000 characters")
 	private String description;
 
-	@NotEmpty(message = "tags must not be empty")
-	private List<@NotBlank(message = "each tag must not be blank") @Size(max = 100, message = "each tag must not exceed 100 characters") String> tags;
+	@NotNull(message = "must not be null")
+	@Size(max = 10, message = "must contain at most 10 tags")
+	private List<@NotBlank(message = "must not be blank") @Size(min = 1, max = 40, message = "must be between 1 and 40 characters") String> tags;
 
-	@NotNull(message = "ownerId must not be null")
+	@NotNull(message = "must not be null")
+	@Positive(message = "must be a positive integer")
 	private Long ownerId;
 
 	public ProductCreateRequest() {
 	}
 
 	public ProductCreateRequest(String name, String description, List<String> tags, Long ownerId) {
-		this.name = name;
-		this.description = description;
-		this.tags = tags;
-		this.ownerId = ownerId;
+		setName(name);
+		setDescription(description);
+		setTags(tags);
+		setOwnerId(ownerId);
 	}
 
 	public String getName() {
@@ -37,7 +40,7 @@ public class ProductCreateRequest {
 	}
 
 	public void setName(String name) {
-		this.name = name;
+		this.name = name == null ? null : name.trim();
 	}
 
 	public String getDescription() {
@@ -45,7 +48,7 @@ public class ProductCreateRequest {
 	}
 
 	public void setDescription(String description) {
-		this.description = description;
+		this.description = description == null ? null : description.trim();
 	}
 
 	public List<String> getTags() {
@@ -53,7 +56,7 @@ public class ProductCreateRequest {
 	}
 
 	public void setTags(List<String> tags) {
-		this.tags = tags;
+		this.tags = trimTags(tags);
 	}
 
 	public Long getOwnerId() {
@@ -62,6 +65,17 @@ public class ProductCreateRequest {
 
 	public void setOwnerId(Long ownerId) {
 		this.ownerId = ownerId;
+	}
+
+	private static List<String> trimTags(List<String> rawTags) {
+		if (rawTags == null) {
+			return null;
+		}
+		List<String> trimmed = new ArrayList<>(rawTags.size());
+		for (String tag : rawTags) {
+			trimmed.add(tag == null ? null : tag.trim());
+		}
+		return trimmed;
 	}
 
 }

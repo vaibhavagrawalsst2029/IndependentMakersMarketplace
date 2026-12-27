@@ -1,26 +1,13 @@
 {
   "info": {
-    "name": "Independent Makers Marketplace (Lab 02)",
-    "description": "API request collection covering SellerProfile (/api/profiles), Product (/api/listings), the required Clay Studio sample workflow, and validation/error cases.",
+    "name": "Independent Makers Marketplace (Lab 03)",
+    "description": "Complete Postman collection for Spring Boot Lab 03 covering the Lab 02 sample workflow, SellerProfile & Product CRUD, database-level pagination, strict Bean Validation, PATCH presence semantics, duplicate email conflicts, missing resources, malformed requests, and ErrorResponse examples.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8080"
-    },
-    {
-      "key": "sellerId",
-      "value": "1"
-    },
-    {
-      "key": "productId",
-      "value": "1"
-    },
-    {
-      "key": "emptyOwnerId",
-      "value": "99998"
-    }
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "sellerId", "value": "1" },
+    { "key": "productId", "value": "1" }
   ],
   "item": [
     {
@@ -28,11 +15,23 @@
       "item": [
         {
           "name": "Create Clay Studio (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('sellerId', body.id);",
+                  "pm.test('Location header exists', () => pm.response.to.have.header('Location'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"shopName\": \"Clay Studio\",\n  \"email\": \"clay@example.test\",\n  \"description\": \"Makes ceramic kitchenware\",\n  \"tags\": [\"ceramics\"]\n}"
@@ -42,11 +41,23 @@
         },
         {
           "name": "Create Glazed tea mug (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('productId', body.id);",
+                  "pm.test('ownerId matches sellerId', () => pm.expect(String(body.ownerId)).to.eql(String(pm.collectionVariables.get('sellerId'))));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Glazed tea mug\",\n  \"description\": \"Handmade blue stoneware mug\",\n  \"tags\": [\"drinkware\"],\n  \"ownerId\": {{sellerId}}\n}"
@@ -55,55 +66,55 @@
           }
         },
         {
-          "name": "Find seller by ceramics tag (200)",
+          "name": "Search seller by ceramics (200 paged)",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/api/profiles/search?tag=ceramics"
+            "url": "{{baseUrl}}/api/profiles/search?tag=ceramics&page=0&size=5"
           }
         },
         {
-          "name": "Find product by drinkware tag (200)",
+          "name": "Search listing by drinkware (200 paged)",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/api/listings/search?tag=drinkware"
+            "url": "{{baseUrl}}/api/listings/search?tag=drinkware&page=0&size=5"
           }
         },
         {
-          "name": "Find products by owner ID (200)",
+          "name": "List products by owner (200 paged)",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/api/listings/by-owner/{{sellerId}}"
+            "url": "{{baseUrl}}/api/listings/by-owner/{{sellerId}}?page=0&size=10"
           }
         }
       ]
     },
     {
-      "name": "2. Seller Profiles",
+      "name": "2. Seller Profiles — CRUD",
       "item": [
         {
-          "name": "List all sellers (200)",
+          "name": "Create seller with empty tags (201)",
           "request": {
-            "method": "GET",
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopName\": \"Minimal Shop\",\n  \"email\": \"minimal@example.test\",\n  \"description\": \"Simple handmade goods\",\n  \"tags\": []\n}"
+            },
             "url": "{{baseUrl}}/api/profiles"
           }
         },
         {
           "name": "Get seller by ID (200)",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
-          }
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/{{sellerId}}" }
         },
         {
           "name": "Replace seller (PUT 200)",
           "request": {
             "method": "PUT",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"shopName\": \"Kiln & Clay\",\n  \"email\": \"hello@kilnclay.test\",\n  \"description\": \"Wheel-thrown stoneware\",\n  \"tags\": [\"stoneware\", \"pottery\"]\n}"
+              "raw": "{\n  \"shopName\": \"Kiln & Clay\",\n  \"email\": \"clay@example.test\",\n  \"description\": \"Wheel-thrown stoneware kitchenware\",\n  \"tags\": [\"ceramics\", \"stoneware\"]\n}"
             },
             "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
           }
@@ -112,73 +123,114 @@
           "name": "Patch seller shopName only (200)",
           "request": {
             "method": "PATCH",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"shopName\": \"Kiln Studio\"\n}"
-            },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"shopName\": \"Clay Studio\"\n}" },
             "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
-          }
-        },
-        {
-          "name": "Patch seller with explicit nulls (200, preserves values)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"shopName\": null,\n  \"email\": null,\n  \"description\": null,\n  \"tags\": null\n}"
-            },
-            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
-          }
-        },
-        {
-          "name": "Search sellers mixed-case tag (200)",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/profiles/search?tag=CeRaMiCs"
-          }
-        },
-        {
-          "name": "Search sellers nonexistent tag (200 empty)",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/profiles/search?tag=woodwork"
           }
         }
       ]
     },
     {
-      "name": "3. Product Listings",
+      "name": "3. Seller Profiles — Pagination",
       "item": [
         {
-          "name": "List all products (200)",
+          "name": "List sellers default pagination (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles?page=0&size=10" }
+        },
+        {
+          "name": "Search sellers by tag paged (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=ceramics&page=0&size=5" }
+        },
+        {
+          "name": "Out-of-range page (200 empty content)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles?page=99&size=10" }
+        },
+        {
+          "name": "Invalid negative page (400)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles?page=-1&size=10" }
+        },
+        {
+          "name": "Invalid size > 100 (400)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles?page=0&size=101" }
+        }
+      ]
+    },
+    {
+      "name": "4. Seller Profiles — Validation",
+      "item": [
+        {
+          "name": "Invalid email and short fields (400)",
           "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/listings"
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopName\": \"A\",\n  \"email\": \"not-an-email\",\n  \"description\": \"hi\",\n  \"tags\": [\"   \"]\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles"
           }
         },
         {
-          "name": "Get product by ID (200)",
+          "name": "More than 10 tags (400)",
           "request": {
-            "method": "GET",
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopName\": \"Too Many Tags\",\n  \"email\": \"manytags@example.test\",\n  \"description\": \"Testing max tag count rule\",\n  \"tags\": [\"t1\",\"t2\",\"t3\",\"t4\",\"t5\",\"t6\",\"t7\",\"t8\",\"t9\",\"t10\",\"t11\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "Missing tag query parameter (400)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search" }
+        },
+        {
+          "name": "Zero ID (400, not 404)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/0" }
+        },
+        {
+          "name": "Invalid seller PUT (400)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopName\": \"   \",\n  \"email\": \"bad-email\",\n  \"description\": \"tiny\",\n  \"tags\": [\"ttttttttttttttttttttttttttttttttttttttttt\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
+          }
+        },
+        {
+          "name": "Invalid product PUT (400)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \" \",\n  \"description\": \"no\",\n  \"tags\": null,\n  \"ownerId\": -1\n}"
+            },
             "url": "{{baseUrl}}/api/listings/{{productId}}"
           }
+        }
+      ]
+    },
+    {
+      "name": "5. Product Listings — CRUD",
+      "item": [
+        {
+          "name": "Get product by ID (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/{{productId}}" }
         },
         {
           "name": "Replace product (PUT 200)",
           "request": {
             "method": "PUT",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Speckled tea mug\",\n  \"description\": \"Updated matte glaze mug\",\n  \"tags\": [\"drinkware\", \"gift\"],\n  \"ownerId\": {{sellerId}}\n}"
+              "raw": "{\n  \"name\": \"Speckled tea mug\",\n  \"description\": \"Updated handmade blue stoneware mug\",\n  \"tags\": [\"drinkware\", \"gift\"],\n  \"ownerId\": {{sellerId}}\n}"
             },
             "url": "{{baseUrl}}/api/listings/{{productId}}"
           }
@@ -187,138 +239,313 @@
           "name": "Patch product description only (200)",
           "request": {
             "method": "PATCH",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"description\": \"Limited-edition blue stoneware mug\"\n}"
-            },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"description\": \"Limited-edition blue stoneware mug\"\n}" },
             "url": "{{baseUrl}}/api/listings/{{productId}}"
           }
         },
         {
-          "name": "Patch product with explicit nulls (200, preserves values)",
+          "name": "Invalid zero ownerId on create (400)",
           "request": {
-            "method": "PATCH",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": null,\n  \"description\": null,\n  \"tags\": null,\n  \"ownerId\": null\n}"
+              "raw": "{\n  \"name\": \"Invalid Owner Mug\",\n  \"description\": \"Should fail validation\",\n  \"tags\": [\"drinkware\"],\n  \"ownerId\": 0\n}"
             },
-            "url": "{{baseUrl}}/api/listings/{{productId}}"
-          }
-        },
-        {
-          "name": "Search products mixed-case tag (200)",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/listings/search?tag=DrInKwArE"
+            "url": "{{baseUrl}}/api/listings"
           }
         }
       ]
     },
     {
-      "name": "4. Validation & Error Cases",
+      "name": "6. Product Listings — Pagination",
       "item": [
         {
-          "name": "Invalid seller email (400)",
+          "name": "List products default pagination (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings?page=0&size=10" }
+        },
+        {
+          "name": "Search products by tag paged (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/search?tag=drinkware&page=0&size=5" }
+        },
+        {
+          "name": "Search products substring (200 empty page)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/search?tag=drink&page=0&size=10" }
+        },
+        {
+          "name": "Invalid size 0 (400)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings?page=0&size=0" }
+        }
+      ]
+    },
+    {
+      "name": "7. Product Listings — Owner Lookup",
+      "item": [
+        {
+          "name": "Find products by existing owner (200 paged)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/{{sellerId}}?page=0&size=10" }
+        },
+        {
+          "name": "Nonexistent owner lookup (404)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/99999?page=0&size=10" }
+        },
+        {
+          "name": "Negative owner ID (400)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/-1?page=0&size=10" }
+        }
+      ]
+    },
+    {
+      "name": "8. PATCH Semantics",
+      "item": [
+        {
+          "name": "Empty object no-op on seller (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
+          }
+        },
+        {
+          "name": "Explicit null shopName rejected (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"shopName\": null\n}" },
+            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
+          }
+        },
+        {
+          "name": "Explicit null email rejected (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": null\n}" },
+            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
+          }
+        },
+        {
+          "name": "Explicit null description rejected (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"description\": null\n}" },
+            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
+          }
+        },
+        {
+          "name": "Invalid seller PATCH blank and oversized tag (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"shopName\": \"   \",\n  \"tags\": [\"ttttttttttttttttttttttttttttttttttttttttt\"]\n}" },
+            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
+          }
+        },
+        {
+          "name": "Invalid product PATCH atomicity check (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Should Not Persist\",\n  \"tags\": [\"valid\", \"   \"]\n}" },
+            "url": "{{baseUrl}}/api/listings/{{productId}}"
+          }
+        },
+        {
+          "name": "Product PATCH missing owner atomicity check (404)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Should Not Persist\",\n  \"ownerId\": 99999\n}" },
+            "url": "{{baseUrl}}/api/listings/{{productId}}"
+          }
+        },
+        {
+          "name": "Explicit null tags rejected (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tags\": null\n}" },
+            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
+          }
+        },
+        {
+          "name": "Explicit null ownerId rejected (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"ownerId\": null\n}" },
+            "url": "{{baseUrl}}/api/listings/{{productId}}"
+          }
+        },
+        {
+          "name": "Empty tags array clears product tags (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tags\": []\n}" },
+            "url": "{{baseUrl}}/api/listings/{{productId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Duplicate Email",
+      "item": [
+        {
+          "name": "Create duplicate email case-insensitive (409)",
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"shopName\": \"Bad Shop\",\n  \"email\": \"not-an-email\",\n  \"description\": \"Test\",\n  \"tags\": [\"art\"]\n}"
+              "raw": "{\n  \"shopName\": \"Duplicate Studio\",\n  \"email\": \"CLAY@EXAMPLE.TEST\",\n  \"description\": \"Should conflict on email\",\n  \"tags\": [\"ceramics\"]\n}"
             },
             "url": "{{baseUrl}}/api/profiles"
           }
         },
         {
-          "name": "Duplicate email case-insensitive (409)",
+          "name": "Retain own email with different case (200)",
           "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"shopName\": \"Duplicate Studio\",\n  \"email\": \"CLAY@EXAMPLE.TEST\",\n  \"description\": \"Duplicate check\",\n  \"tags\": [\"ceramics\"]\n}"
-            },
-            "url": "{{baseUrl}}/api/profiles"
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"CLAY@Example.Test\"\n}" },
+            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
           }
         },
+        {
+          "name": "Failed multi-field duplicate email atomicity (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopName\": \"Should Not Persist\",\n  \"email\": \"minimal@example.test\"\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles/{{sellerId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Missing Resources",
+      "item": [
         {
           "name": "Missing seller ID (404)",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/profiles/99999"
-          }
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/99999" }
         },
         {
           "name": "Missing product ID (404)",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/listings/99999"
-          }
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/99999" }
         },
         {
-          "name": "Create product under nonexistent owner (404)",
+          "name": "Create product with missing owner (404)",
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Orphan Mug\",\n  \"description\": \"Should fail\",\n  \"tags\": [\"drinkware\"],\n  \"ownerId\": 99999\n}"
+              "raw": "{\n  \"name\": \"Orphan Mug\",\n  \"description\": \"Owner does not exist\",\n  \"tags\": [\"drinkware\"],\n  \"ownerId\": 99999\n}"
             },
             "url": "{{baseUrl}}/api/listings"
           }
-        },
+        }
+      ]
+    },
+    {
+      "name": "11. Malformed Requests",
+      "item": [
         {
-          "name": "Create seller with no products (setup for empty-owner lookup)",
+          "name": "Malformed JSON body (400)",
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{not-valid-json" },
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "Wrong query param type (400)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles?page=abc&size=10" }
+        },
+        {
+          "name": "Non-numeric path ID (400)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/abc" }
+        },
+        {
+          "name": "Unsupported Content-Type (415)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "text/plain" }],
+            "body": { "mode": "raw", "raw": "hello" },
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "Unsupported HTTP method DELETE (405)",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/profiles/{{sellerId}}" }
+        }
+      ]
+    },
+    {
+      "name": "12. Error Response Examples",
+      "item": [
+        {
+          "name": "400 Validation ErrorResponse example",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"shopName\": \"Empty Studio\",\n  \"email\": \"empty@example.test\",\n  \"description\": \"Seller with no listings yet\",\n  \"tags\": [\"pottery\"]\n}"
+              "raw": "{\n  \"shopName\": \"A\",\n  \"email\": \"bad\",\n  \"description\": \"no\",\n  \"tags\": []\n}"
             },
             "url": "{{baseUrl}}/api/profiles"
           },
-          "event": [
+          "response": [
             {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "  pm.collectionVariables.set('emptyOwnerId', pm.response.json().id);",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
+              "name": "400 Validation failed",
+              "status": "Bad Request",
+              "code": 400,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"status\": 400,\n  \"message\": \"Validation failed\",\n  \"path\": \"/api/profiles\",\n  \"errors\": {\n    \"shopName\": \"must be between 2 and 100 characters\",\n    \"email\": \"must be a valid email address\",\n    \"description\": \"must be between 5 and 1000 characters\"\n  }\n}"
             }
           ]
         },
         {
-          "name": "Lookup existing owner with no products (200 [])",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/listings/by-owner/{{emptyOwnerId}}"
-          }
+          "name": "404 Not Found ErrorResponse example",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/99999" },
+          "response": [
+            {
+              "name": "404 Seller profile not found",
+              "status": "Not Found",
+              "code": 404,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"status\": 404,\n  \"message\": \"Seller profile not found with id: 99999\",\n  \"path\": \"/api/profiles/99999\",\n  \"errors\": {}\n}"
+            }
+          ]
         },
         {
-          "name": "Lookup nonexistent owner (404)",
+          "name": "409 Conflict ErrorResponse example",
           "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/listings/by-owner/99999"
-          }
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopName\": \"Duplicate Studio\",\n  \"email\": \"clay@example.test\",\n  \"description\": \"Duplicate email conflict\",\n  \"tags\": [\"ceramics\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/profiles"
+          },
+          "response": [
+            {
+              "name": "409 Duplicate email",
+              "status": "Conflict",
+              "code": 409,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"status\": 409,\n  \"message\": \"A seller profile with email 'clay@example.test' already exists\",\n  \"path\": \"/api/profiles\",\n  \"errors\": {}\n}"
+            }
+          ]
         }
       ]
     }

@@ -11,6 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ActiveProfiles;
 
 @DataJpaTest
@@ -53,53 +57,98 @@ class MarketplaceRepositoryTests {
 	}
 
 	@Test
-	void sellerProfileFindDistinctByTagMatchesWholeTagCaseInsensitivelyWithoutDuplicates() {
-		SellerProfile seller = sellerProfileRepository.saveAndFlush(
-				new SellerProfile(
-						"Clay Studio",
-						"clay@example.test",
-						"Makes ceramic kitchenware",
-						List.of("Ceramics", "ceramics", "homeware")
-				)
+	void sellerProfileFindDistinctByTagPaginatesDistinctMatchesAccurately() {
+		SellerProfile s1 = sellerProfileRepository.saveAndFlush(
+				new SellerProfile("Clay One", "one@example.test", "Handmade stoneware", List.of("Ceramics", "ceramics"))
+		);
+		SellerProfile s2 = sellerProfileRepository.saveAndFlush(
+				new SellerProfile("Clay Two", "two@example.test", "Wheel thrown mugs", List.of("ceramics", "CERAMICS"))
+		);
+		SellerProfile s3 = sellerProfileRepository.saveAndFlush(
+				new SellerProfile("Clay Three", "three@example.test", "Porcelain bowls", List.of("Ceramics"))
+		);
+		SellerProfile s4 = sellerProfileRepository.saveAndFlush(
+				new SellerProfile("Clay Four", "four@example.test", "Ceramic plates", List.of("ceramics"))
+		);
+		SellerProfile s5 = sellerProfileRepository.saveAndFlush(
+				new SellerProfile("Clay Five", "five@example.test", "Glazed vases", List.of("CERAMICS"))
+		);
+		sellerProfileRepository.saveAndFlush(
+				new SellerProfile("Loom Shop", "loom@example.test", "Woven textiles shop", List.of("textiles"))
 		);
 
-		assertThat(sellerProfileRepository.findDistinctByTag("cErAmIcS"))
-				.extracting(SellerProfile::getId)
-				.containsExactly(seller.getId());
+		Pageable page0 = PageRequest.of(0, 2, Sort.by(Sort.Direction.ASC, "id"));
+		Pageable page1 = PageRequest.of(1, 2, Sort.by(Sort.Direction.ASC, "id"));
+		Pageable page2 = PageRequest.of(2, 2, Sort.by(Sort.Direction.ASC, "id"));
+		Pageable outOfRange = PageRequest.of(5, 2, Sort.by(Sort.Direction.ASC, "id"));
+
+		Page<SellerProfile> p0 = sellerProfileRepository.findDistinctByTag("cErAmIcS", page0);
+		Page<SellerProfile> p1 = sellerProfileRepository.findDistinctByTag("cErAmIcS", page1);
+		Page<SellerProfile> p2 = sellerProfileRepository.findDistinctByTag("cErAmIcS", page2);
+		Page<SellerProfile> pOut = sellerProfileRepository.findDistinctByTag("cErAmIcS", outOfRange);
+
+		assertThat(p0.getTotalElements()).isEqualTo(5L);
+		assertThat(p0.getTotalPages()).isEqualTo(3);
+		assertThat(p0.isFirst()).isTrue();
+		assertThat(p0.isLast()).isFalse();
+		assertThat(p0.getContent()).extracting(SellerProfile::getId).containsExactly(s1.getId(), s2.getId());
+
+		assertThat(p1.getContent()).extracting(SellerProfile::getId).containsExactly(s3.getId(), s4.getId());
+		assertThat(p1.isFirst()).isFalse();
+		assertThat(p1.isLast()).isFalse();
+
+		assertThat(p2.getContent()).extracting(SellerProfile::getId).containsExactly(s5.getId());
+		assertThat(p2.isFirst()).isFalse();
+		assertThat(p2.isLast()).isTrue();
+
+		assertThat(pOut.getContent()).isEmpty();
+		assertThat(pOut.getTotalElements()).isEqualTo(5L);
 
 		// Substring must not match.
-		assertThat(sellerProfileRepository.findDistinctByTag("ceramic")).isEmpty();
-		assertThat(sellerProfileRepository.findDistinctByTag("woodwork")).isEmpty();
+		assertThat(sellerProfileRepository.findDistinctByTag("ceramic", page0).getTotalElements()).isZero();
+		assertThat(sellerProfileRepository.findDistinctByTag("woodwork", page0).getContent()).isEmpty();
 	}
 
 	@Test
-	void productFindDistinctByTagAndFindByOwnerIdWorkCorrectly() {
+	void productFindDistinctByTagAndFindByOwnerIdPaginateAccurately() {
 		SellerProfile sellerA = sellerProfileRepository.saveAndFlush(
 				new SellerProfile("Clay Studio", "clay@example.test", "Makes ceramic kitchenware", List.of("ceramics"))
 		);
 		SellerProfile sellerB = sellerProfileRepository.saveAndFlush(
-				new SellerProfile("Loom House", "loom@example.test", "Woven goods", List.of("textiles"))
+				new SellerProfile("Loom House", "loom@example.test", "Woven goods studio", List.of("textiles"))
 		);
 
-		Product mug = productRepository.saveAndFlush(
-				new Product("Glazed tea mug", "Handmade blue stoneware mug", List.of("Drinkware", "drinkware"), sellerA)
+		Product p1 = productRepository.saveAndFlush(
+				new Product("Mug One", "Blue stoneware mug", List.of("Drinkware", "drinkware"), sellerA)
 		);
-		Product bowl = productRepository.saveAndFlush(
-				new Product("Serving bowl", "Large speckled bowl", List.of("kitchenware"), sellerA)
+		Product p2 = productRepository.saveAndFlush(
+				new Product("Mug Two", "Green stoneware mug", List.of("DRINKWARE", "drinkware"), sellerA)
+		);
+		Product p3 = productRepository.saveAndFlush(
+				new Product("Cup Three", "White porcelain cup", List.of("drinkware"), sellerA)
 		);
 		productRepository.saveAndFlush(
 				new Product("Linen scarf", "Soft summer scarf", List.of("apparel"), sellerB)
 		);
 
-		assertThat(productRepository.findDistinctByTag("DRINKWARE"))
-				.extracting(Product::getId)
-				.containsExactly(mug.getId());
+		Pageable page0 = PageRequest.of(0, 2, Sort.by(Sort.Direction.ASC, "id"));
+		Pageable page1 = PageRequest.of(1, 2, Sort.by(Sort.Direction.ASC, "id"));
 
-		assertThat(productRepository.findDistinctByTag("drink")).isEmpty();
+		Page<Product> tagPage0 = productRepository.findDistinctByTag("DRINKWARE", page0);
+		Page<Product> tagPage1 = productRepository.findDistinctByTag("DRINKWARE", page1);
 
-		assertThat(productRepository.findByOwner_Id(sellerA.getId()))
-				.extracting(Product::getId)
-				.containsExactlyInAnyOrder(mug.getId(), bowl.getId());
+		assertThat(tagPage0.getTotalElements()).isEqualTo(3L);
+		assertThat(tagPage0.getTotalPages()).isEqualTo(2);
+		assertThat(tagPage0.getContent()).extracting(Product::getId).containsExactly(p1.getId(), p2.getId());
+		assertThat(tagPage1.getContent()).extracting(Product::getId).containsExactly(p3.getId());
+
+		assertThat(productRepository.findDistinctByTag("drink", page0).getTotalElements()).isZero();
+
+		Page<Product> ownerPage0 = productRepository.findByOwner_Id(sellerA.getId(), page0);
+		Page<Product> ownerPage1 = productRepository.findByOwner_Id(sellerA.getId(), page1);
+		assertThat(ownerPage0.getTotalElements()).isEqualTo(3L);
+		assertThat(ownerPage0.getContent()).extracting(Product::getId).containsExactly(p1.getId(), p2.getId());
+		assertThat(ownerPage1.getContent()).extracting(Product::getId).containsExactly(p3.getId());
 	}
 
 }

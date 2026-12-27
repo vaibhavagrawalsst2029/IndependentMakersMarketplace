@@ -1,12 +1,14 @@
 package edu.sst.independentmakersmarketplace.service;
 
 import edu.sst.independentmakersmarketplace.dto.SellerProfileCreateRequest;
+import edu.sst.independentmakersmarketplace.dto.SellerProfilePageResponse;
 import edu.sst.independentmakersmarketplace.dto.SellerProfilePatchRequest;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileReplaceRequest;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileResponse;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
-import edu.sst.independentmakersmarketplace.exception.DuplicateEmailException;
-import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
+import edu.sst.independentmakersmarketplace.exception.DuplicateSellerProfileEmailException;
+import edu.sst.independentmakersmarketplace.exception.InvalidRequestException;
+import edu.sst.independentmakersmarketplace.exception.SellerProfileNotFoundException;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -15,15 +17,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class SellerProfileService {
 
 	private static final String EMAIL_UNIQUE_CONSTRAINT = "uk_seller_profiles_email";
+	private static final int MAX_PAGE_SIZE = 100;
+	private static final int MAX_TAG_LENGTH = 40;
 
 	private final SellerProfileRepository sellerProfileRepository;
 
@@ -35,7 +41,9 @@ public class SellerProfileService {
 	public SellerProfileResponse create(SellerProfileCreateRequest request) {
 		String normalizedEmail = normalizeEmail(request.getEmail());
 		if (sellerProfileRepository.findByEmailIgnoreCase(normalizedEmail).isPresent()) {
-			throw new DuplicateEmailException("A seller profile with email '" + normalizedEmail + "' already exists");
+			throw new DuplicateSellerProfileEmailException(
+					"A seller profile with email '" + normalizedEmail + "' already exists"
+			);
 		}
 
 		SellerProfile profile = new SellerProfile(
@@ -48,23 +56,22 @@ public class SellerProfileService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<SellerProfileResponse> findAll() {
-		return sellerProfileRepository.findAll().stream()
-				.map(this::toResponse)
-				.toList();
+	public SellerProfilePageResponse findAll(int page, int size) {
+		Pageable pageable = buildPageable(page, size);
+		return toPageResponse(sellerProfileRepository.findAll(pageable));
 	}
 
 	@Transactional(readOnly = true)
 	public SellerProfileResponse findById(Long id) {
 		SellerProfile profile = sellerProfileRepository.findById(id)
-				.orElseThrow(() -> new ResourceNotFoundException("Seller profile not found with id: " + id));
+				.orElseThrow(() -> new SellerProfileNotFoundException("Seller profile not found with id: " + id));
 		return toResponse(profile);
 	}
 
 	@Transactional
 	public SellerProfileResponse replace(Long id, SellerProfileReplaceRequest request) {
 		SellerProfile existing = sellerProfileRepository.findById(id)
-				.orElseThrow(() -> new ResourceNotFoundException("Seller profile not found with id: " + id));
+				.orElseThrow(() -> new SellerProfileNotFoundException("Seller profile not found with id: " + id));
 
 		String normalizedEmail = normalizeEmail(request.getEmail());
 		ensureEmailAvailableForUpdate(id, normalizedEmail);
@@ -79,51 +86,101 @@ public class SellerProfileService {
 
 	/**
 	 * Partially updates a seller profile.
-	 * Fields that are omitted or explicitly set to {@code null} keep their current values.
+	 * Omitted fields are preserved; explicit {@code null} values are rejected with HTTP 400.
+	 * Validation and conflict checks run before mutating the entity.
 	 */
 	@Transactional
 	public SellerProfileResponse patch(Long id, SellerProfilePatchRequest request) {
-		SellerProfile existing = sellerProfileRepository.findById(id)
-				.orElseThrow(() -> new ResourceNotFoundException("Seller profile not found with id: " + id));
+		validatePatchRequest(request);
 
-		if (request.getShopName() != null) {
+		SellerProfile existing = sellerProfileRepository.findById(id)
+				.orElseThrow(() -> new SellerProfileNotFoundException("Seller profile not found with id: " + id));
+
+		String normalizedEmail = null;
+		if (request.isEmailPresent()) {
+			normalizedEmail = normalizeEmail(request.getEmail());
+			ensureEmailAvailableForUpdate(id, normalizedEmail);
+		}
+
+		if (request.isShopNamePresent()) {
 			existing.setShopName(request.getShopName().trim());
 		}
 
-		String emailForError = existing.getEmail();
-		if (request.getEmail() != null) {
-			String normalizedEmail = normalizeEmail(request.getEmail());
-			ensureEmailAvailableForUpdate(id, normalizedEmail);
+		if (request.isEmailPresent()) {
 			existing.setEmail(normalizedEmail);
-			emailForError = normalizedEmail;
 		}
 
-		if (request.getDescription() != null) {
+		if (request.isDescriptionPresent()) {
 			existing.setDescription(request.getDescription().trim());
 		}
 
-		if (request.getTags() != null) {
+		if (request.isTagsPresent()) {
 			existing.setTags(normalizeTags(request.getTags()));
 		}
 
+		String emailForError = normalizedEmail != null ? normalizedEmail : existing.getEmail();
 		return toResponse(saveAndFlushHandlingDuplicateEmail(existing, emailForError));
 	}
 
 	@Transactional(readOnly = true)
-	public List<SellerProfileResponse> searchByTag(String tag) {
-		if (tag == null || tag.trim().isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "tag query parameter must not be blank");
+	public SellerProfilePageResponse searchByTag(String tag, int page, int size) {
+		String normalizedTag = normalizeSearchTag(tag);
+		Pageable pageable = buildPageable(page, size);
+		return toPageResponse(sellerProfileRepository.findDistinctByTag(normalizedTag, pageable));
+	}
+
+	private void validatePatchRequest(SellerProfilePatchRequest request) {
+		Map<String, String> errors = new LinkedHashMap<>();
+		if (request.isShopNamePresent() && request.getShopName() == null) {
+			errors.put("shopName", "must not be null");
 		}
-		return sellerProfileRepository.findDistinctByTag(tag.trim()).stream()
-				.map(this::toResponse)
-				.toList();
+		if (request.isEmailPresent() && request.getEmail() == null) {
+			errors.put("email", "must not be null");
+		}
+		if (request.isDescriptionPresent() && request.getDescription() == null) {
+			errors.put("description", "must not be null");
+		}
+		if (request.isTagsPresent() && request.getTags() == null) {
+			errors.put("tags", "must not be null");
+		}
+		if (!errors.isEmpty()) {
+			throw new InvalidRequestException("Validation failed", errors);
+		}
+	}
+
+	private Pageable buildPageable(int page, int size) {
+		Map<String, String> errors = new LinkedHashMap<>();
+		if (page < 0) {
+			errors.put("page", "must be greater than or equal to 0");
+		}
+		if (size < 1 || size > MAX_PAGE_SIZE) {
+			errors.put("size", "must be between 1 and " + MAX_PAGE_SIZE);
+		}
+		if (!errors.isEmpty()) {
+			throw new InvalidRequestException("Validation failed", errors);
+		}
+		return PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
+	}
+
+	private String normalizeSearchTag(String tag) {
+		if (tag == null || tag.trim().isEmpty()) {
+			throw new InvalidRequestException("Validation failed", Map.of("tag", "must not be blank"));
+		}
+		String trimmed = tag.trim();
+		if (trimmed.length() > MAX_TAG_LENGTH) {
+			throw new InvalidRequestException(
+					"Validation failed",
+					Map.of("tag", "must be between 1 and " + MAX_TAG_LENGTH + " characters")
+			);
+		}
+		return trimmed;
 	}
 
 	private void ensureEmailAvailableForUpdate(Long currentId, String normalizedEmail) {
 		sellerProfileRepository.findByEmailIgnoreCase(normalizedEmail)
 				.filter(other -> !other.getId().equals(currentId))
 				.ifPresent(other -> {
-					throw new DuplicateEmailException(
+					throw new DuplicateSellerProfileEmailException(
 							"A seller profile with email '" + normalizedEmail + "' already exists"
 					);
 				});
@@ -134,7 +191,7 @@ public class SellerProfileService {
 			return sellerProfileRepository.saveAndFlush(profile);
 		} catch (DataIntegrityViolationException ex) {
 			if (isEmailUniqueConstraintViolation(ex)) {
-				throw new DuplicateEmailException(
+				throw new DuplicateSellerProfileEmailException(
 						"A seller profile with email '" + normalizedEmail + "' already exists",
 						ex
 				);
@@ -146,11 +203,14 @@ public class SellerProfileService {
 	private boolean isEmailUniqueConstraintViolation(DataIntegrityViolationException ex) {
 		Throwable current = ex;
 		while (current != null) {
-			if (current instanceof SQLException sqlException && "23505".equals(sqlException.getSQLState())) {
+			String message = current.getMessage();
+			String lowerMessage = message == null ? "" : message.toLowerCase(Locale.ROOT);
+			if (lowerMessage.contains(EMAIL_UNIQUE_CONSTRAINT)) {
 				return true;
 			}
-			String message = current.getMessage();
-			if (message != null && message.toLowerCase(Locale.ROOT).contains(EMAIL_UNIQUE_CONSTRAINT)) {
+			if (current instanceof SQLException sqlException
+					&& "23505".equals(sqlException.getSQLState())
+					&& lowerMessage.contains("email")) {
 				return true;
 			}
 			current = current.getCause();
@@ -169,6 +229,21 @@ public class SellerProfileService {
 			uniqueTags.putIfAbsent(trimmed.toLowerCase(Locale.ROOT), trimmed);
 		}
 		return new ArrayList<>(uniqueTags.values());
+	}
+
+	private SellerProfilePageResponse toPageResponse(Page<SellerProfile> resultPage) {
+		List<SellerProfileResponse> content = resultPage.getContent().stream()
+				.map(this::toResponse)
+				.toList();
+		return new SellerProfilePageResponse(
+				content,
+				resultPage.getNumber(),
+				resultPage.getSize(),
+				resultPage.getTotalElements(),
+				resultPage.getTotalPages(),
+				resultPage.isFirst(),
+				resultPage.isLast()
+		);
 	}
 
 	private SellerProfileResponse toResponse(SellerProfile profile) {

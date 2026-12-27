@@ -13,6 +13,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,18 +29,22 @@ public class SellerProfile {
 	private Long id;
 
 	@NotBlank
+	@Size(min = 2, max = 100)
 	@Column(name = "shop_name", nullable = false, length = 255)
 	private String shopName;
 
 	@NotBlank
 	@Email
+	@Size(max = 254)
 	@Column(name = "email", nullable = false, length = 255)
 	private String email;
 
 	@NotBlank
+	@Size(min = 5, max = 1000)
 	@Column(name = "description", nullable = false, length = 2000)
 	private String description;
 
+	@Size(max = 10)
 	@ElementCollection
 	@CollectionTable(
 			name = "seller_profile_tags",
