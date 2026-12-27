@@ -263,9 +263,3 @@ Empty datasets return `content: []`, `totalElements: 0`, `totalPages: 0`, `first
 ## Postman Collection
 
 Import [`postman/IndependentMakersMarketplace.postman_collection.json`](postman/IndependentMakersMarketplace.postman_collection.json) into Postman. It uses `{{baseUrl}}`, captures `sellerId` and `productId` from the sample workflow create responses, includes `pm.test` assertions on executable requests, and organizes 55 requests into 12 folders covering CRUD, pagination, validation, owner lookups, PATCH semantics, duplicate emails, missing resources, malformed requests, and saved `ErrorResponse` examples.
-
-## Verification Status
-
-- Automated test suite runs against an in-memory **H2** database configured in `MODE=PostgreSQL` (`test` profile) — no PostgreSQL credentials are required to run `.\mvnw.cmd clean test` or `.\mvnw.cmd clean package`.
-- Live **PostgreSQL** runtime verification requires setting `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` locally; it was not executed in this automated environment because those variables were unset.
-- **Newman** is not installed in this environment, so the Postman collection was validated as Postman v2.1 JSON rather than executed via CLI.
